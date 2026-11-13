@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AI 물량"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#2f62f5"><meta name="format-detection" content="telephone=no"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style><link rel="stylesheet" href="ipad.css?v=202611130921"><script src="ipad.js?v=202611130921"></script></head><body><title>AI 사진분석 물량</title>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AI 물량"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#2f62f5"><meta name="format-detection" content="telephone=no"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style><link rel="stylesheet" href="ipad.css?v=202611131335"><script src="ipad.js?v=202611131335"></script></head><body><title>AI 사진분석 물량</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
@@ -284,7 +284,7 @@ details.help ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:col
     <span class="logo"><img src="brand/poscoenc-logo.png" alt="포스코이앤씨" width="86" height="34"></span>
     <div class="brand">
       <h1>AI 사진분석 물량</h1>
-      <div class="meta"><span>건축BIM섹션</span><span aria-hidden="true">·</span><span class="ver">ver 0.9</span></div>
+      <div class="meta"><span>건축BIM섹션</span><span aria-hidden="true">·</span><span class="ver">ver 0.9.1</span></div>
     </div>
     <button id="helpBtn" class="helpbtn" aria-label="그림 사용법 보기"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>사용법</button>
   </header>
@@ -593,17 +593,15 @@ function integral(src,W,H){ var W1=W+1, I=new Float64Array(W1*(H+1));
   for (var y=0;y<H;y++){ var run=0; for (var x=0;x<W;x++){ run+=src[y*W+x]; I[(y+1)*W1+x+1]=I[y*W1+x+1]+run; } } return I; }
 function rsum(I,W1,x,y,w,h){ return I[(y+h)*W1+x+w]-I[y*W1+x+w]-I[(y+h)*W1+x]+I[y*W1+x]; }
 function features(){
-  var W=S.W,H=S.H,N=W*H,b=S.blur,g=new Float32Array(N);
-  for (var i=0;i<N;i++) g[i]=0.299*b[i*4]+0.587*b[i*4+1]+0.114*b[i*4+2];
-  var ix=new Float32Array(N), iy=new Float32Array(N), mag=new Float32Array(N);
-  for (var y=1;y<H-1;y++) for (var x=1;x<W-1;x++){ var k=y*W+x;
-    var gx=(g[k-W+1]+2*g[k+1]+g[k+W+1])-(g[k-W-1]+2*g[k-1]+g[k+W-1]);
-    var gy=(g[k+W-1]+2*g[k+W]+g[k+W+1])-(g[k-W-1]+2*g[k-W]+g[k-W+1]);
-    ix[k]=gx; iy[k]=gy; mag[k]=Math.sqrt(gx*gx+gy*gy); }
+  /* v2: RGB 세 채널의 기울기를 함께 쓰는 색 구조 텐서 — 밝기가 비슷한 색 경계(주황 합판↔흙, 회색 거푸집↔콘크리트)도 경계·모서리로 잡는다 */
+  var W=S.W,H=S.H,N=W*H,b=S.blur;
+  var mag=new Float32Array(N), xx=new Float32Array(N), yy2=new Float32Array(N), xy=new Float32Array(N);
+  for (var y=1;y<H-1;y++) for (var x=1;x<W-1;x++){ var k=y*W+x, sxx=0, syy=0, sxy=0;
+    for (var ch=0;ch<3;ch++){ var o=ch, a1=b[(k-W-1)*4+o], a2=b[(k-W)*4+o], a3=b[(k-W+1)*4+o], a4=b[(k-1)*4+o], a6=b[(k+1)*4+o], a7=b[(k+W-1)*4+o], a8=b[(k+W)*4+o], a9=b[(k+W+1)*4+o];
+      var gx=(a3+2*a6+a9)-(a1+2*a4+a7), gy=(a7+2*a8+a9)-(a1+2*a2+a3); sxx+=gx*gx; syy+=gy*gy; sxy+=gx*gy; }
+    sxx/=3; syy/=3; sxy/=3; xx[k]=sxx; yy2[k]=syy; xy[k]=sxy; mag[k]=Math.sqrt(sxx+syy); }
   var smp=[]; for (var j=0;j<N;j+=7) smp.push(mag[j]); smp.sort(function(a,c){ return a-c; });
-  S.grad=mag; S.gthr=Math.max(60,smp[Math.floor(smp.length*0.92)]);
-  var xx=new Float32Array(N), yy2=new Float32Array(N), xy=new Float32Array(N);
-  for (var m=0;m<N;m++){ xx[m]=ix[m]*ix[m]; yy2[m]=iy[m]*iy[m]; xy[m]=ix[m]*iy[m]; }
+  S.grad=mag; S.gthr=Math.max(60,smp[Math.floor(smp.length*0.92)]); S.Txx=xx; S.Tyy=yy2; S.Txy=xy; S.segs=null; S.vpRes=undefined; S.vpKey=null;
   var A=integral(xx,W,H), B=integral(yy2,W,H), C=integral(xy,W,H), W1=W+1, R=new Float32Array(N), maxR=0;
   for (var y2=3;y2<H-3;y2++) for (var x2=3;x2<W-3;x2++){
     var a=rsum(A,W1,x2-2,y2-2,5,5), bb=rsum(B,W1,x2-2,y2-2,5,5), cc=rsum(C,W1,x2-2,y2-2,5,5);
@@ -635,12 +633,93 @@ function toW(p){ var c=S.cal; return c.type==="len"?{x:p.x*c.s,y:p.y*c.s}:apply(
 function fromW(q){ var c=S.cal; return c.type==="len"?{x:q.x/c.s,y:q.y/c.s}:apply(c.Hi,q); }
 function distW(a,b){ var p=toW(a), q=toW(b); return Math.hypot(p.x-q.x,p.y-q.y); }
 function setCal(c){ S.cal=c; S.calVer++; }
+/* =========================================================
+   v2: 자동 원근 보정 (기준 길이 방식)
+   사진의 곧은 선분을 찾아 수직 무리·수평 무리의 소실점을 구하고, 두 방향이 실제로 직각이라는 조건으로
+   초점거리까지 추정한 뒤 평면을 정면으로 펴는 호모그래피를 만든다. 그다음 기준 길이 하나로 축척을 잡는다.
+   선분이 부족하거나 결과가 어긋나면 예전처럼 균일 축척(정면 사진 전제)을 쓴다.
+   ========================================================= */
+function segments(){
+  if(S.segs) return S.segs;
+  var W=S.W,H=S.H,G=S.grad,thr=S.gthr*0.5,N=W*H,used=new Uint8Array(N),idx=[],x,y,k;
+  for (y=3;y<H-3;y++) for (x=3;x<W-3;x++){ k=y*W+x; if(G[k]>thr) idx.push(k); }
+  idx.sort(function(a,b){ return G[b]-G[a]; });
+  function th(q){ return 0.5*Math.atan2(2*S.Txy[q],S.Txx[q]-S.Tyy[q]); }
+  var segs=[], st=new Int32Array(N);
+  for (var ii=0;ii<idx.length;ii++){ var s0=idx[ii]; if(used[s0]) continue; var t0=th(s0), sp=0, pts=[]; st[sp++]=s0; used[s0]=1;
+    while(sp&&pts.length<20000){ var c=st[--sp]; pts.push(c); var cx=c%W;
+      for (var dy=-1;dy<=1;dy++) for (var dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; var j=c+dy*W+dx, jx=cx+dx; if(jx<1||jx>=W-1||j<W||j>=N-W) continue;
+        if(used[j]||G[j]<=thr*0.7) continue; if(Math.abs(angWrap(th(j)-t0))>0.3) continue; used[j]=1; st[sp++]=j; } }
+    var n=pts.length; if(n<25) continue;
+    var mx=0,my=0; pts.forEach(function(c){ mx+=c%W; my+=(c-c%W)/W; }); mx/=n; my/=n;
+    var sxx=0,syy=0,sxy=0; pts.forEach(function(c){ var X=c%W-mx,Y=(c-c%W)/W-my; sxx+=X*X; syy+=Y*Y; sxy+=X*Y; });
+    var a=0.5*Math.atan2(2*sxy,sxx-syy), ux=Math.cos(a), uy=Math.sin(a), lo=1e9,hi=-1e9,ws=0;
+    pts.forEach(function(c){ var X=c%W-mx,Y=(c-c%W)/W-my, t=X*ux+Y*uy, w=-X*uy+Y*ux; if(t<lo) lo=t; if(t>hi) hi=t; ws+=w*w; });
+    if(hi-lo<40||Math.sqrt(ws/n)>2.2) continue;
+    segs.push({ x1:mx+ux*lo+0.5, y1:my+uy*lo+0.5, x2:mx+ux*hi+0.5, y2:my+uy*hi+0.5, len:hi-lo, ux:ux, uy:uy, mx:mx+0.5, my:my+0.5 }); }
+  return (S.segs=segs); }
+function eig3min(M){ /* 3×3 대칭 행렬의 가장 작은 고유값 고유벡터 (야코비) */
+  var a=[[M[0],M[1],M[2]],[M[1],M[4],M[5]],[M[2],M[5],M[8]]], V=[[1,0,0],[0,1,0],[0,0,1]];
+  for (var sw=0;sw<30;sw++){ for (var p=0;p<2;p++) for (var q=p+1;q<3;q++){ if(Math.abs(a[p][q])<1e-15) continue;
+      var t=(a[q][q]-a[p][p])/(2*a[p][q]), tn=(t>=0?1:-1)/(Math.abs(t)+Math.sqrt(t*t+1)), c=1/Math.sqrt(tn*tn+1), sn=tn*c;
+      for (var r=0;r<3;r++){ var ap=a[r][p], aq=a[r][q]; a[r][p]=c*ap-sn*aq; a[r][q]=sn*ap+c*aq; }
+      for (var r2=0;r2<3;r2++){ var pa=a[p][r2], qa=a[q][r2]; a[p][r2]=c*pa-sn*qa; a[q][r2]=sn*pa+c*qa; }
+      for (var r3=0;r3<3;r3++){ var vp=V[r3][p], vq=V[r3][q]; V[r3][p]=c*vp-sn*vq; V[r3][q]=sn*vp+c*vq; } } }
+  var m=0; for (var i=1;i<3;i++) if(a[i][i]<a[m][m]) m=i; return [V[0][m],V[1][m],V[2][m]]; }
+function vpFind(sg,F,ref){ /* 선분 무리의 소실점 (사진 중심 기준, 1/F 정규화 좌표의 동차 벡터) */
+  var cx=S.W/2, cy=S.H/2, tot=0; if(sg.length<3) return null;
+  if(ref){ var Rd=0.3*Math.hypot(S.W,S.H), rx=(ref[0].x+ref[1].x)/2, ry=(ref[0].y+ref[1].y)/2;
+    sg=sg.map(function(s){ var w=Math.exp(-Math.pow(Math.hypot(s.mx-rx,s.my-ry)/Rd,2)); return Object.assign({},s,{len:s.len*w,len0:s.len}); }).filter(function(s){ return s.len>s.len0*0.15; }); if(sg.length<3) return null; }
+  var L=sg.map(function(s){ var a=[(s.x1-cx)/F,(s.y1-cy)/F,1], b=[(s.x2-cx)/F,(s.y2-cy)/F,1], l=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], h=Math.hypot(l[0],l[1]); tot+=s.len; return [l[0]/h,l[1]/h,l[2]/h]; });
+  function err(s,v){ var dx,dy; if(Math.abs(v[2])<1e-9){ dx=v[0]; dy=v[1]; } else { dx=v[0]/v[2]-(s.mx-cx)/F; dy=v[1]/v[2]-(s.my-cy)/F; }
+    var d=Math.hypot(dx,dy)||1; return Math.acos(Math.min(1,Math.abs((dx*s.ux+dy*s.uy)/d))); }
+  var seed=17; function rnd(){ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }
+  function pick(){ var r=rnd()*tot; for (var i=0;i<sg.length;i++){ r-=sg[i].len; if(r<=0) return i; } return sg.length-1; }
+  var best=null, bs=0, E=0.03;
+  for (var it=0;it<500;it++){ var i=pick(), j=pick(); if(i===j) continue; var a=L[i], b=L[j], v=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], nv=Math.hypot(v[0],v[1],v[2]); if(nv<1e-12) continue;
+    v=[v[0]/nv,v[1]/nv,v[2]/nv]; var sc=0; sg.forEach(function(s){ var e=err(s,v); if(e<E) sc+=s.len*(1-e/E); }); if(sc>bs){ bs=sc; best=v; } }
+  if(!best) return null;
+  var M=[0,0,0,0,0,0,0,0,0], inl=[], sup=0;
+  sg.forEach(function(s,i){ if(err(s,best)<E){ var l=L[i], w=s.len; for (var r=0;r<3;r++) for (var c=0;c<3;c++) M[r*3+c]+=w*l[r]*l[c]; inl.push(s); sup+=s.len; } });
+  if(inl.length<3) return null;
+  var v2=eig3min(M); /* 서로 다른 선 3개 이상이 넓게 퍼져 있어야 함 (한 부재의 양쪽 테두리만으로는 안 됨) */
+  var spread=0; inl.forEach(function(s){ inl.forEach(function(t){ var d=Math.abs((t.mx-s.mx)*(-s.uy)+(t.my-s.my)*s.ux); if(d>spread) spread=d; }); });
+  if(spread<0.06*Math.max(S.W,S.H)||sup<0.15*Math.max(S.W,S.H)) return null;
+  return { v:v2, n:inl.length, sup:sup }; }
+function vpRectify(ref){
+  var key=ref?[ref[0].x,ref[0].y,ref[1].x,ref[1].y].map(Math.round).join(","):"";
+  if(S.vpRes!==undefined&&S.vpKey===key) return S.vpRes; S.vpRes=null; S.vpKey=key;
+  var sg=segments(), F0=0.6*Math.hypot(S.W,S.H), ver=[], hor=[];   /* F0: 35mm 환산 약 26mm(휴대폰 기본 카메라) */
+  sg.forEach(function(s){ var a=Math.abs(Math.atan2(s.uy,s.ux)); a=Math.min(a,Math.PI-a); if(a>Math.PI/2-0.52) ver.push(s); else if(a<0.52) hor.push(s); });
+  var V=vpFind(ver,F0,ref), Hh=vpFind(hor,F0,ref); if(!V||!Hh) return null;
+  /* 직각 조건으로 초점거리 다시 추정: (x1x2+y1y2)/F0² + f'²… → 정규화 좌표에서 d1·d2=0 이 되도록 배율 k */
+  var a=V.v, b=Hh.v, xy=a[0]*b[0]+a[1]*b[1], ww=a[2]*b[2], k=1;
+  if(Math.abs(ww)>1e-6){ var k2=-xy/ww; if(k2>0){ var kk=Math.sqrt(k2); if(kk>0.6&&kk<1.7) k=kk; } }
+  var d1=[b[0],b[1],b[2]*k], d2=[a[0],a[1],a[2]*k];   /* 수평·수직 방향 (카메라 좌표) */
+  function nz(u){ var h=Math.hypot(u[0],u[1],u[2]); return [u[0]/h,u[1]/h,u[2]/h]; } function cr(u,v){ return [u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]; }
+  d1=nz(d1); d2=nz(d2); var cosA=Math.abs(d1[0]*d2[0]+d1[1]*d2[1]+d1[2]*d2[2]); if(cosA>0.17) return null;   /* 두 방향이 80° 이상 벌어져야 */
+  var n=nz(cr(d1,d2)), e1=d1, e2=nz(cr(n,e1)), F=F0*k, cx=S.W/2, cy=S.H/2;
+  /* 평면 좌표 = [e1;e2;n]·K⁻¹·x  (K⁻¹ = [[1/F,0,-cx/F],[0,1/F,-cy/F],[0,0,1]]) */
+  var R=[e1,e2,n], H0=[]; R.forEach(function(r){ H0.push(r[0]/F, r[1]/F, -r[0]*cx/F-r[1]*cy/F+r[2]); });
+  S.vpRes={ H0:H0, nv:V.n, nh:Hh.n, f:F, tilt:Math.acos(Math.min(1,Math.abs(n[2])))*180/Math.PI }; return S.vpRes; }
+function lenCal(d,mm){
+  var base={ type:"len", pts:d, mm:mm, s:(mm/1000)/Math.max(1e-6,Math.hypot(d[0].x-d[1].x,d[0].y-d[1].y)) }, R=null;
+  try{ R=vpRectify(d); }catch(_){ R=null; }
+  if(!R) return base;
+  var a=apply(R.H0,d[0]), b=apply(R.H0,d[1]), L=Math.hypot(a.x-b.x,a.y-b.y); if(!(L>0)) return base;
+  var s=(mm/1000)/L, H=R.H0.slice(); for (var i=0;i<3;i++){ H[i]*=s; H[3+i]*=s; }
+  if(R.tilt<1.5) return base;   /* 거의 정면이면 균일 축척과 같음 */
+  /* v2.1: 보정 결과 검증 — 사진 네 귀퉁이가 모두 평면 앞쪽(같은 부호)이어야 하고 너무 눕힌 결과(75° 초과)는 버린다 (지평선이 사진을 가로지르는 잘못된 소실점) */
+  var sg0=H[6]*S.W/2+H[7]*S.H/2+H[8], bad=R.tilt>75;
+  [[0,0],[S.W,0],[0,S.H],[S.W,S.H]].forEach(function(q){ if((H[6]*q[0]+H[7]*q[1]+H[8])*sg0<=0) bad=true; });
+  if(bad) return base;
+  return { type:"plane", vp:true, pts:d, mm:mm, H:H, Hi:inv3(H), det:det3(H), tilt:R.tilt, nv:R.nv, nh:R.nh, w:0, h:0 }; }
 function planeCal(p,w,h){ var H=homography(p,[{x:0,y:0},{x:w,y:0},{x:w,y:h},{x:0,y:h}]); if(!H) return null;
   return { type:"plane", pts:p.slice(), w:w, h:h, H:H, Hi:inv3(H), det:det3(H) }; }
 
 /* 기준점을 1px씩 흔들어 다시 계산해 보고, 결과가 얼마나 흔들리는지(%)를 돌려준다 */
 function calSens(measure){
-  var c=S.cal; if(!c) return null; var base=measure(); if(!(base>0)) return null;
+  var c=S.cal; if(!c||c.vp) return null; var base=measure(); if(!(base>0)) return null;
   var pats=c.type==="plane"?[[[1,-1],[-1,1],[1,1],[-1,-1]],[[-1,1],[1,-1],[-1,-1],[1,1]],[[1,1],[1,1],[-1,-1],[-1,-1]],[[-1,-1],[-1,-1],[1,1],[1,1]]]:[[[0,0],[1,1]],[[0,0],[-1,-1]]];
   var worst=0;
   pats.forEach(function(pt){ var q=c.pts.map(function(a,i){ return {x:a.x+pt[i][0],y:a.y+pt[i][1]}; }), t;
@@ -676,27 +755,57 @@ function snapCtx(){
     return { anchor:S.pend, dir:last?Math.atan2(last.b.y-last.a.y,last.b.x-last.a.x):null }; }
   return { anchor:S.pend, dir:null };
 }
+/* v2: 꼭지점 서브픽셀 다듬기 (경계 기울기가 꼭지점을 향해 수직이 되는 점; OpenCV cornerSubPix와 같은 식) */
+function xJunction(k){ if(k.xj!==undefined) return k.xj; var b=S.blur, W=S.W, v=[], m=0, rr=Math.max(3,Math.min(6,S.W/320));
+  for (var i=0;i<16;i++){ var a=i*Math.PI/8, x=Math.round(k.x+rr*Math.cos(a)), y=Math.round(k.y+rr*Math.sin(a)); if(x<0||y<0||x>=W||y>=S.H) return (k.xj=false); var q=(y*W+x)*4, l=0.299*b[q]+0.587*b[q+1]+0.114*b[q+2]; v.push(l); m+=l; }
+  m/=16; var ch=0, mx=Math.max.apply(null,v), mn=Math.min.apply(null,v); for (var j=0;j<16;j++){ if((v[j]-m)*(v[(j+1)%16]-m)<0) ch++; }
+  return (k.xj=(ch===4&&mx-mn>60)); }
+function refineCorner(p){ var W=S.W,H=S.H,x=p.x+0.5,y=p.y+0.5,x0=x,y0=y,R=4;
+  for (var it=0;it<8;it++){ var a=0,bb=0,c=0,bx=0,by=0;
+    for (var dy=-R;dy<=R;dy++) for (var dx=-R;dx<=R;dx++){ var X=Math.floor(x)+dx,Y=Math.floor(y)+dy; if(X<1||Y<1||X>=W-1||Y>=H-1) continue;
+      var cx=X+0.5, cy=Y+0.5, w=Math.exp(-((cx-x)*(cx-x)+(cy-y)*(cy-y))/(R*R)), k=Y*W+X, gxx=S.Txx[k]*w, gyy=S.Tyy[k]*w, gxy=S.Txy[k]*w;
+      a+=gxx; bb+=gxy; c+=gyy; bx+=gxx*cx+gxy*cy; by+=gxy*cx+gyy*cy; }
+    var D=a*c-bb*bb; if(!(D>1e-6*(a+c)*(a+c))) return {x:x0,y:y0}; var nx=(c*bx-bb*by)/D, ny=(a*by-bb*bx)/D;
+    if(Math.hypot(nx-x0,ny-y0)>5.5) return {x:x0,y:y0}; var mv=Math.hypot(nx-x,ny-y); x=nx; y=ny; if(mv<0.03) break; }
+  return { x:x, y:y }; }
+/* v2: 끝선 스냅은 경계에 수직인 방향으로만 옮긴다 (경계를 따라 미끄러져 꼭지점에서 멀어지는 것을 막음) + 서브픽셀 */
+function edgeNormal(p,r){ var W=S.W, X=Math.floor(p.x), Y=Math.floor(p.y), a=0,b=0,c=0;
+  for (var dy=-3;dy<=3;dy++) for (var dx=-3;dx<=3;dx++){ var x=X+dx,y=Y+dy; if(x<1||y<1||x>=W-1||y>=S.H-1) continue; var k=y*W+x; a+=S.Txx[k]; b+=S.Txy[k]; c+=S.Tyy[k]; }
+  if(a+c<=0) return null; var th=0.5*Math.atan2(2*b,a-c), nx=Math.cos(th), ny=Math.sin(th), best=null, bs=0, bt=0;
+  for (var t=-r;t<=r;t+=0.5){ var v=gAt(p.x-0.5+nx*t,p.y-0.5+ny*t); if(v<S.gthr) continue; var sc=v*(1-0.5*Math.abs(t)/r); if(sc>bs){ bs=sc; bt=t; best=1; } }
+  if(!best) return null;
+  var g0=gAt(p.x-0.5+nx*(bt-0.5),p.y-0.5+ny*(bt-0.5)), g1=gAt(p.x-0.5+nx*bt,p.y-0.5+ny*bt), g2=gAt(p.x-0.5+nx*(bt+0.5),p.y-0.5+ny*(bt+0.5)), den=g0-2*g1+g2;
+  if(den<0) bt+=Math.max(-0.5,Math.min(0.5,0.25*(g0-g2)/den));
+  return { x:p.x+nx*bt, y:p.y+ny*bt }; }
 function snap(p){
   var c=snapCtx(), r=tolPx(), rv=r*0.6, best=null, bd=rv;
   if(S.snapOn.v){
     var own=S.mode==="scale"?S.calDraft:[];
     userPts().forEach(function(q){ if(q===c.anchor||own.indexOf(q)>=0) return; var d=Math.hypot(q.x-p.x,q.y-p.y); if(d<bd){ bd=d; best=q; } });
-    if(!best){ var bs=0; S.corners.forEach(function(k){ var d=Math.hypot(k.x-p.x,k.y-p.y); if(d>=rv) return;
-      var sc=Math.pow(k.r/S.cmax,0.25)*(1-d/rv); if(sc>bs){ bs=sc; best=k; } }); }
     if(best) return { p:{x:best.x,y:best.y}, label:"꼭지점", kind:"v", target:best };
+    /* v2: 기준 잡기에서는 체커 표적의 X자 교점(둘레 밝기가 네 번 바뀌는 점)을 먼저 고른다 */
+    var xs=S.mode==="scale"?S.corners.filter(function(k){ return Math.hypot(k.x-p.x,k.y-p.y)<rv&&xJunction(k); }):[];
+    var bs=0; (xs.length?xs:S.corners).forEach(function(k){ var d=Math.hypot(k.x-p.x,k.y-p.y); if(d>=rv) return;
+      var sc=Math.pow(k.r/S.cmax,0.25)*Math.pow(1-d/rv,2); if(sc>bs){ bs=sc; best=k; } });
+    if(best){ var q=refineCorner(best); return { p:{x:q.x,y:q.y}, label:"꼭지점", kind:"v", target:best }; }
   }
   if(c.anchor){
-    var ang=Math.atan2(p.y-c.anchor.y,p.x-c.anchor.x), cands=[], pick=null, lim=7*Math.PI/180;
+    /* v2: 기준 4점이 있으면 수평·수직·90°를 사진이 아니라 실제 평면(원근 보정 후)에서 판단한다.
+       또 각도에 맞춘 점이 실제 경계(끝선) 위에 있을 때만 스냅한다 — 경계 없이 각도만 맞추면 원근 사진에서 점이 엉뚱하게 끌려간다. */
+    var pl=S.cal&&S.cal.type==="plane", A0=pl?toW(c.anchor):c.anchor, P0=pl?toW(p):p, ang=Math.atan2(P0.y-A0.y,P0.x-A0.x), cands=[], pick=null, lim=5*Math.PI/180, dirW=null;
+    if(c.dir!=null){ var prv=(S.mode==="poly"||S.mode==="earth")?S.draft[S.draft.length-2]:null; if(pl&&prv){ var Q=toW(prv); dirW=Math.atan2(A0.y-Q.y,A0.x-Q.x); } else if(!pl) dirW=c.dir; }
     if(S.snapOn.hv) cands.push({a:0,l:"수평"},{a:Math.PI/2,l:"수직"});
-    if(S.snapOn.r&&c.dir!=null) cands.push({a:c.dir+Math.PI/2,l:"90°"});
+    if(S.snapOn.r&&dirW!=null) cands.push({a:dirW+Math.PI/2,l:"90°"});
     cands.forEach(function(k){ var d=Math.abs(angWrap(ang-k.a)); if(d<lim){ lim=d; pick=k; } });
     if(pick&&Math.hypot(p.x-c.anchor.x,p.y-c.anchor.y)>r*0.6){
-      var ux=Math.cos(pick.a), uy=Math.sin(pick.a), t=(p.x-c.anchor.x)*ux+(p.y-c.anchor.y)*uy, q={x:c.anchor.x+ux*t,y:c.anchor.y+uy*t}, lbl=pick.l;
-      if(S.snapOn.e){ var e=edgeAlong(q,ux,uy,r); if(e){ q=e; lbl+=" · 끝선"; } }
-      return { p:q, label:lbl, kind:"a", ray:{x:c.anchor.x,y:c.anchor.y,ux:ux,uy:uy} };
+      var ux=Math.cos(pick.a), uy=Math.sin(pick.a), t=(P0.x-A0.x)*ux+(P0.y-A0.y)*uy, qW={x:A0.x+ux*t,y:A0.y+uy*t}, q=pl?fromW(qW):qW, lbl=pick.l;
+      var iu=pl?(function(){ var q2=fromW({x:qW.x+ux*0.01,y:qW.y+uy*0.01}), L=Math.hypot(q2.x-q.x,q2.y-q.y)||1; return {x:(q2.x-q.x)/L,y:(q2.y-q.y)/L}; })():{x:ux,y:uy};
+      var e=S.snapOn.e?edgeAlong(q,iu.x,iu.y,Math.min(r,24)):null;
+      if(e) e={x:e.x+0.5,y:e.y+0.5};
+      if(e&&Math.hypot(e.x-p.x,e.y-p.y)<r*0.3){ var ac=pl?fromW(A0):c.anchor; return { p:e, label:lbl+" · 끝선", kind:"a", ray:{x:ac.x,y:ac.y,ux:iu.x,uy:iu.y} }; }
     }
   }
-  if(S.snapOn.e){ var e2=edgeNear(p,r); if(e2) return { p:e2, label:"끝선", kind:"e" }; }
+  if(S.snapOn.e){ var e2=edgeNormal(p,r*0.4); if(e2) return { p:e2, label:"끝선", kind:"e" }; }
   return { p:p };
 }
 
@@ -713,7 +822,7 @@ function grow(sx,sy,tol,occ){
   var x0=sx,x1=sx,y0=sy,y1=sy;
   /* 색이 비슷하고(완화된 허용치) 경계선(밝기 급변)을 넘지 않으며, 이미 잡은 면이 아닌 화소만 */
   /* 이웃 화소끼리의 색 차이(그늘·조명 변화 허용) + 누른 곳과의 큰 차이 상한 + 경계선 차단 + 이미 잡은 면 제외 */
-  var tl=Math.pow(tol*0.35,2), cap=Math.pow(tol*4,2), eT=S.gthr*(0.7+tol/50), G=S.grad;
+  var tl=Math.pow(tol*0.35,2), cap=Math.pow(tol*2,2), eT=S.gthr*(0.7+tol/50), G=S.grad;
   function ok(i,j){ if(occ&&occ[i]) return false; if(G[i]>=eT) return false; var q=i*4,p=j*4;
     var a=d[q]-d[p],b=d[q+1]-d[p+1],c=d[q+2]-d[p+2]; if(a*a+b*b+c*c>tl) return false;
     a=d[q]-r0; b=d[q+1]-g0; c=d[q+2]-b0; return a*a+b*b+c*c<=cap; }
@@ -1083,7 +1192,7 @@ function nccMap(ex,k){
 function peaksNCC(gr){
   var cand=[];
   gr.examples.forEach(function(ex){
-    if(!ex.maps) ex.maps=[0.8,1,1.25].map(function(k){ return nccMap(ex,k); });
+    if(!ex.maps) ex.maps=[0.63,0.8,1,1.25,1.6].map(function(k){ return nccMap(ex,k); });
     ex.maps.forEach(function(m){ var M=m.M,MW=m.MW,MH=m.MH;
       for (var y=1;y<MH-1;y++) for (var x=1;x<MW-1;x++){ var v=M[y*MW+x]; if(v<gr.thr) continue;
         if(v<M[y*MW+x-1]||v<M[y*MW+x+1]||v<M[(y-1)*MW+x]||v<M[(y+1)*MW+x]||v<M[(y-1)*MW+x-1]||v<M[(y+1)*MW+x+1]||v<M[(y-1)*MW+x+1]||v<M[(y+1)*MW+x-1]) continue;
@@ -1094,13 +1203,32 @@ function peaksNCC(gr){
   for (var i=0;i<cand.length&&keep.length<3000;i++){ var c=cand[i], ok=true;
     for (var k=0;k<keep.length;k++){ var q=keep[k]; if(Math.hypot(q.x-c.x,q.y-c.y)<1.2*Math.min(q.r,c.r)){ ok=false; break; } }
     if(ok) keep.push(c); }
-  return keep;
+  return nccGate(keep);
 }
+/* v2: 점수 문턱 자동 조정 — 후보 점수가 '진짜 무리'와 '닮은 배경 무리'로 뚜렷이 갈리면 그 사이(오츠)에서 자른다 (최대 0.8) */
+function nccGate(c){ if(c.length<5) return c; var v=c.map(function(q){ return q.v; }), lo=Math.min.apply(null,v), hi=Math.max.apply(null,v)+1e-6, B=40, hs=new Float64Array(B), n=v.length, mu=0, va=0;
+  v.forEach(function(x){ hs[Math.min(B-1,Math.floor((x-lo)/(hi-lo)*B))]++; mu+=x; }); mu/=n; v.forEach(function(x){ va+=(x-mu)*(x-mu); });
+  var sum=0, b; for (b=0;b<B;b++) sum+=(lo+(b+0.5)/B*(hi-lo))*hs[b]; var wB=0,sB=0,best=-1,bt=0;
+  for (b=1;b<B;b++){ var cb=lo+(b-0.5)/B*(hi-lo); wB+=hs[b-1]; sB+=cb*hs[b-1]; var wF=n-wB; if(!wB||!wF) continue; var mB=sB/wB, mF=(sum-sB)/wF, bv=wB*wF*(mB-mF)*(mB-mF); if(bv>best){ best=bv; bt=lo+b/B*(hi-lo); } }
+  if(!(best/(n*va+1e-12)>0.75)) return c; var t=Math.min(0.75,bt); return c.filter(function(q){ return q.v>=t; }); }
+/* v2: 모양 검증 — 기준 상자와 후보 상자를 같은 크기로 줄여, 테두리 색을 배경으로 본 전경 모양이 닮았는지(IoU) 확인한다.
+   (라바콘 옆의 주황·흰 배리어 조각처럼 색은 같고 모양이 다른 것을 거른다) */
+function fgMask(x,y,w,h){ var N=20, c=document.createElement("canvas"); c.width=N; c.height=N; var g=c.getContext("2d"); g.imageSmoothingQuality="high";
+  g.drawImage(S.photo,x,y,w,h,0,0,N,N); var d=g.getImageData(0,0,N,N).data, lab=[], bd=[];
+  for (var i=0;i<N*N;i++){ lab.push(toLab(d[i*4],d[i*4+1],d[i*4+2])); var px=i%N, py=(i-px)/N; if(px===0||py===0||px===N-1||py===N-1) bd.push(lab[i]); }
+  var mu=[0,1,2].map(function(j){ return median(bd.map(function(q){ return q[j]; })); }), sp=median(bd.map(function(q){ return dist3(q,mu); }))*1.5+6;
+  return lab.map(function(q){ return dist3(q,mu)>2.5*sp?1:0; }); }
+function shapeCheck(exs,cands){ if(!exs.length||!cands.length) return cands;
+  var E=exs.map(function(e){ return fgMask(e.x,e.y,e.w,e.h); }), ar=median(exs.map(function(e){ return e.w/e.h; })), ew=median(exs.map(function(e){ return e.w; })), eh=median(exs.map(function(e){ return e.h; }));
+  return cands.filter(function(c){ var sc=2*c.r/Math.min(ew,eh), w=ew*sc, h=eh*sc, m=fgMask(c.x-w/2,c.y-h/2,w,h), best=0;
+    E.forEach(function(t){ var a=0,u=0; for (var i=0;i<t.length;i++){ if(t[i]&&m[i]) a++; if(t[i]||m[i]) u++; } best=Math.max(best,u?a/u:0); });
+    return best>=0.4; }); }
 function peaks(gr){
   if(!gr.examples.length||gr.scope==="pending"){ gr.simHits=[]; rebuildHits(gr); return; }
   /* 부재 골라 세기 · 범위: 기준 부재가 바뀌면 그린 범위들을 다시 센다 */
   if(gr.scope==="range"){ gr.simHits=[]; (gr.regions||[]).forEach(function(r){ if(!r.local||r.failed||r.canceled) return; r.pts=localCount(r,gr.examples).slice(); r.n=r.pts.length; }); rebuildHits(gr); return; }
   var tau=1.5+(0.65-(gr.thr||0.65))*4, r=countEngine({x:0,y:0,w:S.W,h:S.H},gr.examples,{ tau:Math.max(0.4,tau), clus:1.6 });
+  if(r.packed){ var fr=frstCount({x:0,y:0,w:S.W,h:S.H},gr.examples); fr.packed=true; r=fr; }
   /* 빽빽한 다발(철근·강관·각재 끝면)은 새 엔진, 띄엄띄엄 놓인 것(라바콘·배리어)은 모양 대조(NCC)가 더 정확 */
   gr.simHits=r.packed?r:peaksNCC(gr); gr.engine=r.packed?"packed":"ncc";
   rebuildHits(gr);
@@ -1153,9 +1281,9 @@ function render(){
     ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.fillStyle=c; ctx.fill();
     if(n){ ctx.font="700 "+Math.min(11.5*u,rr*1.05)+"px 'IBM Plex Mono', monospace"; ctx.fillStyle=lum(c)>0.62?"#0f172a":"#ffffff"; ctx.fillText(n,x,y+0.6*u); } }
   /* 기준 치수 */
-  if(S.cal&&S.cal.type==="len"){ path(S.cal.pts); stroke2("#0f172a",2,[6*u,5*u]); S.cal.pts.forEach(function(q){ dot(q.x,q.y,"#0f172a"); });
-    pill((S.cal.pts[0].x+S.cal.pts[1].x)/2,(S.cal.pts[0].y+S.cal.pts[1].y)/2-18*u,"기준 "+S.cal.mm.toLocaleString()+"mm","#0f172a"); }
-  if(S.cal&&S.cal.type==="plane"){ path(S.cal.pts,true); ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fill(); stroke2("#0f172a",2,[6*u,5*u]);
+  if(S.cal&&(S.cal.type==="len"||S.cal.vp)){ path(S.cal.pts); stroke2("#0f172a",2,[6*u,5*u]); S.cal.pts.forEach(function(q){ dot(q.x,q.y,"#0f172a"); });
+    pill((S.cal.pts[0].x+S.cal.pts[1].x)/2,(S.cal.pts[0].y+S.cal.pts[1].y)/2-18*u,"기준 "+S.cal.mm.toLocaleString()+"mm"+(S.cal.vp?" · 원근 보정":""),"#0f172a"); }
+  if(S.cal&&S.cal.type==="plane"&&!S.cal.vp){ path(S.cal.pts,true); ctx.fillStyle="rgba(255,255,255,.18)"; ctx.fill(); stroke2("#0f172a",2,[6*u,5*u]);
     S.cal.pts.forEach(function(q){ dot(q.x,q.y,"#0f172a"); }); var c0=centroid(S.cal.pts); pill(c0.x,c0.y,(S.cal.assumed?"가정 ":"바닥 기준 ")+S.cal.w+"×"+S.cal.h+"m","#0f172a"); }
   S.items.forEach(function(it){ var no=String(it.no);
     if(it.type==="region") pill(it.cx,it.cy,no,it.color);
@@ -1337,7 +1465,7 @@ function list(){
   /* 기준 치수 버튼 */
   var b=$("scaleBtn");
   if(!S.cal){ b.innerHTML=RULER+"기준 치수 잡기"; b.className="scale warn"; }
-  else if(S.cal.type==="len"){ b.innerHTML=RULER+"기준 "+S.cal.mm.toLocaleString()+"mm"; b.className="scale ok"; }
+  else if(S.cal.type==="len"||S.cal.vp){ b.innerHTML=RULER+"기준 "+S.cal.mm.toLocaleString()+"mm"+(S.cal.vp?" · 원근 보정":""); b.className="scale ok"; }
   else { b.innerHTML=RULER+(S.cal.assumed?"가정 ":"")+"바닥 "+S.cal.w+"×"+S.cal.h+"m"; b.className="scale ok"; }
   if(!S.editing){ $("ctx-cancel").hidden=!(S.pend||(S.calDraft.length&&S.mode==="scale")); $("ctx-busy").hidden=!busyRegions().length; }
   undoBtns(); refUI(); calUI();
@@ -1450,7 +1578,7 @@ function setCalMode(k){ S.calMode=k; S.pend=null; S.calDraft=[]; S.lenDraft=null
   hint(modeHint()); render(); calUI(); }
 /* ---------- 기준 치수 안내: 필요할 때 눈에 띄게, 잡는 중에는 단계 표시 ---------- */
 var NEEDCAL={ auto:1, poly:1, earth:1, line:1 }, RULER='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.5L15.5 3 21 8.5 8.5 21z"/><path d="M7 11.5l2 2M10 8.5l2 2M13 5.5l2 2M5.5 14.5l1.5 1.5"/></svg>';
-function calDesc(){ var c=S.cal; if(!c) return ""; return c.type==="len"?"기준 길이 "+c.mm.toLocaleString()+" mm (1px ≈ "+(c.s*1000).toFixed(1)+" mm)":(c.assumed?"가정 ":"")+"바닥 4점 "+c.w+" × "+c.h+" m"; }
+function calDesc(){ var c=S.cal; if(!c) return ""; if(c.vp) return "기준 길이 "+c.mm.toLocaleString()+" mm · 자동 원근 보정 (기울기 "+Math.round(c.tilt)+"°, 수직선 "+c.nv+"·수평선 "+c.nh+"개)"; return c.type==="len"?"기준 길이 "+c.mm.toLocaleString()+" mm (1px ≈ "+(c.s*1000).toFixed(1)+" mm)":(c.assumed?"가정 ":"")+"바닥 4점 "+c.w+" × "+c.h+" m"; }
 function calUI(){
   var m=S.mode, box=$("calNeed"), need=!!NEEDCAL[m]&&!!S.photo&&!S.editing, has=!!S.cal;
   box.hidden=!need;
@@ -1474,9 +1602,44 @@ function calUI(){
 }
 function startCal(k){ if(!S.photo) return; setMode("scale"); setCalMode(k);
   try{ document.querySelector(".photo").scrollIntoView({block:"start",behavior:"smooth"}); }catch(_){} }
+/* v2: 변 맞춤 — 다각형 각 변을 따라 실제 경계(끝선)를 찾아 직선을 맞추고, 이웃 변 직선의 교점으로 꼭지점을 다시 잡는다.
+   손끝 오차가 꼭지점 한 곳이 아니라 변 전체 경계로 평균되므로 확대하지 않고 찍어도 면적 오차가 크게 줄어든다. */
+function fitBand(){ return Math.max(4,Math.min(24,tolPx()*0.35)); }
+function fitSide(a,b,band){
+  var L=Math.hypot(b.x-a.x,b.y-a.y); if(L<16) return null; var ux=(b.x-a.x)/L, uy=(b.y-a.y)/L, nx=-uy, ny=ux, steps=Math.max(8,Math.min(60,Math.floor(L/5))), P=[];
+  for (var i=0;i<=steps;i++){ var t=0.12+0.76*i/steps, cx=a.x+ux*L*t-0.5, cy=a.y+uy*L*t-0.5, bs=0, bt=null;
+    for (var s=-band;s<=band;s+=0.5){ var v=gAt(cx+nx*s,cy+ny*s); if(v<S.gthr*0.7) continue; var sc=v*(1-0.3*Math.abs(s)/band); if(sc>bs){ bs=sc; bt=s; } }
+    if(bt===null) continue; var g0=gAt(cx+nx*(bt-0.5),cy+ny*(bt-0.5)), g1=gAt(cx+nx*bt,cy+ny*bt), g2=gAt(cx+nx*(bt+0.5),cy+ny*(bt+0.5)), den=g0-2*g1+g2;
+    if(den<0) bt+=Math.max(-0.5,Math.min(0.5,0.25*(g0-g2)/den)); P.push([cx+0.5+nx*bt,cy+0.5+ny*bt]); }
+  if(P.length<Math.max(5,0.5*steps)) return null;
+  var best=null, bn=0, seed=7;
+  function rnd(n){ seed=(seed*1103515245+12345)&0x7fffffff; return seed%n; }
+  for (var it=0;it<60;it++){ var p=P[rnd(P.length)], q=P[rnd(P.length)], dx=q[0]-p[0], dy=q[1]-p[1], d=Math.hypot(dx,dy); if(d<L*0.2) continue;
+    var mx=-dy/d, my=dx/d, n=0; P.forEach(function(r){ if(Math.abs((r[0]-p[0])*mx+(r[1]-p[1])*my)<1.0) n++; }); if(n>bn){ bn=n; best=[p[0],p[1],mx,my]; } }
+  if(!best||bn<Math.max(5,0.5*steps)) return null;
+  var inl=P.filter(function(r){ return Math.abs((r[0]-best[0])*best[2]+(r[1]-best[1])*best[3])<1.0; }), mx2=0,my2=0;
+  inl.forEach(function(r){ mx2+=r[0]; my2+=r[1]; }); mx2/=inl.length; my2/=inl.length;
+  var sxx=0,syy=0,sxy=0; inl.forEach(function(r){ var X=r[0]-mx2,Y=r[1]-my2; sxx+=X*X; syy+=Y*Y; sxy+=X*Y; });
+  var th=0.5*Math.atan2(2*sxy,sxx-syy), dx2=Math.cos(th), dy2=Math.sin(th);
+  if(Math.abs(dx2*ux+dy2*uy)<Math.cos(12*Math.PI/180)) return null;
+  return { x:mx2, y:my2, dx:dx2, dy:dy2 }; }
+function lineX(l1,l2){ var den=l1.dx*l2.dy-l1.dy*l2.dx; if(Math.abs(den)<0.3) return null; var t=((l2.x-l1.x)*l2.dy-(l2.y-l1.y)*l2.dx)/den; return { x:l1.x+l1.dx*t, y:l1.y+l1.dy*t }; }
+function projL(l,p){ var t=(p.x-l.x)*l.dx+(p.y-l.y)*l.dy; return { x:l.x+l.dx*t, y:l.y+l.dy*t }; }
+function fitPoly(pts){ if(!S.snapOn.e||!S.Txx||pts.length<3) return pts.slice(); var n=pts.length, band=fitBand(), Ls=[];
+  for (var i=0;i<n;i++) Ls.push(fitSide(pts[i],pts[(i+1)%n],band));
+  return pts.map(function(p,i){ var l1=Ls[(i-1+n)%n], l2=Ls[i], q=null;
+    if(l1&&l2) q=lineX(l1,l2); else if(l1) q=projL(l1,p); else if(l2) q=projL(l2,p);
+    return q&&Math.hypot(q.x-p.x,q.y-p.y)<=band*1.6?q:{x:p.x,y:p.y}; }); }
+/* v2: 길이 끝점 맞춤 — 선 방향으로 밝기·색이 바뀌는 곳(부재 끝)에 끝점을 맞춘다 */
+function fitEnds(a,b){ if(!S.snapOn.e||!S.Txx) return [a,b]; var L=Math.hypot(b.x-a.x,b.y-a.y); if(L<16) return [a,b];
+  var ux=(b.x-a.x)/L, uy=(b.y-a.y)/L, band=Math.min(fitBand(),L*0.2);
+  function one(p,sg){ var bs=0, bt=null; for (var t=-band;t<=band;t+=0.5){ var x=p.x-0.5+ux*t, y=p.y-0.5+uy*t, k=Math.round(y)*S.W+Math.round(x); if(x<1||y<1||x>=S.W-1||y>=S.H-1) continue;
+      var dd=S.Txx[k]*ux*ux+2*S.Txy[k]*ux*uy+S.Tyy[k]*uy*uy, v=Math.sqrt(Math.max(0,dd)); if(v<S.gthr*0.7) continue; var sc=v*(1-0.4*Math.abs(t)/band); if(sc>bs){ bs=sc; bt=t; } }
+    return bt===null?p:{ x:p.x+ux*bt, y:p.y+uy*bt }; }
+  return [one(a,-1),one(b,1)]; }
 function closeDraft(){
   if(S.draft.length<3) return; pushUndo();
-  var it={ id:++S.seq, type:"poly", kind:S.mode==="earth"?"earth":"area", pts:S.draft.slice(), color:nextColor() };
+  var it={ id:++S.seq, type:"poly", kind:S.mode==="earth"?"earth":"area", pts:fitPoly(S.draft), color:nextColor() };
   if(it.kind==="earth"){ it.view=S.earthView; it.depths="2.0"; it.slope=0.5; it.edge="top"; it.len=10; it.soil="보통토사"; it.L=1.25; it.C=0.88; it.truck="15"; it._open=true; }
   else { it.member="바닥"; it.thick=200; }
   S.items.push(it); S.draft=[];
@@ -1594,7 +1757,7 @@ function editMove(e){ var p=toImg(e), h=drag.h; if(!h) return;
     case "la": q=snapPt(h.it.a); h.it.a={x:q.x,y:q.y}; break;
     case "lb": q=snapPt(h.it.b); h.it.b={x:q.x,y:q.y}; break;
     case "cal": q=snapPt(S.cal.pts[h.i]); var c=cloneCal(S.cal); c.pts[h.i]={x:q.x,y:q.y};
-      if(c.type==="len") c.s=(c.mm/1000)/Math.max(1,Math.hypot(c.pts[0].x-c.pts[1].x,c.pts[0].y-c.pts[1].y));
+      if(c.type==="len"||c.vp) c=lenCal(c.pts,c.mm);
       else { var nc=planeCal(c.pts,c.w,c.h); if(nc){ nc.assumed=c.assumed; c=nc; } }
       setCal(c); break;
     case "ex": case "rg": var arr=h.k==="ex"?h.it.examples:h.it.regions, b=arr[h.i], o=boxCorners(b)[(h.j+2)%4];
@@ -1732,7 +1895,7 @@ function commit(a){
     if(!S.pend){ pushUndo(); S.pend={x:p.x,y:p.y}; hint("반대쪽 끝을 누르세요."); render(); calUI(); return; }
     var q=S.pend; pushUndo(); S.pend=null;
     if(Math.hypot(q.x-p.x,q.y-p.y)<4){ UNDO.pop(); undoBtns(); S.pend=q; hint("두 점이 너무 가깝습니다. 다시 눌러 주세요."); render(); return; }
-    if(m==="line"){ var lc=S.chainColor&&S.chain?S.chainColor:nextColor(); S.items.push({ id:++S.seq, type:"line", name:"길이", a:q, b:{x:p.x,y:p.y}, color:lc });
+    if(m==="line"){ var lc=S.chainColor&&S.chain?S.chainColor:nextColor(), fe=S.chain?[q,{x:p.x,y:p.y}]:fitEnds(q,{x:p.x,y:p.y}); S.items.push({ id:++S.seq, type:"line", name:"길이", a:fe[0], b:fe[1], color:lc });
       if(S.chain){ S.chainColor=lc; S.pend={x:p.x,y:p.y}; hint("다음 끝점을 누르세요. 끝내려면 ‘그리던 것 취소’나 Esc."); } else hint(modeHint()); refresh(); }
     else { S.lenDraft=[q,{x:p.x,y:p.y}]; S.calDraft=S.lenDraft.slice(); hint("이 선의 실제 길이를 넣으세요."); render(); calUI(); try{ $("refMm").focus(); }catch(_){} }
     return; }
@@ -1809,7 +1972,7 @@ $("presetLen").addEventListener("click",function(e){ var mm=e.target.getAttribut
 $("presetPlane").addEventListener("click",function(e){ var w=e.target.getAttribute("data-w"); if(w){ $("plW").value=w; $("plH").value=e.target.getAttribute("data-h"); } });
 $("applyLen").addEventListener("click",function(){
   var mm=+$("refMm").value, d=S.lenDraft; if(!(mm>0)||!d){ hint("실제 길이를 mm로 넣으세요."); return; }
-  pushUndo(); setCal({ type:"len", pts:d, mm:mm, s:(mm/1000)/Math.hypot(d[0].x-d[1].x,d[0].y-d[1].y) }); setFn(S.fn==="count"?"area":S.fn);
+  pushUndo(); setCal(lenCal(d,mm)); setFn(S.fn==="count"?"area":S.fn);
   hint("기준 치수를 적용했습니다: "+calDesc()+". 이제 재면 m 단위로 나옵니다."); });
 $("applyPlane").addEventListener("click",function(){
   var w=+$("plW").value, h=+$("plH").value, p=S.calDraft; if(!(w>0&&h>0)||p.length!==4){ hint("가로와 세로를 m로 넣으세요."); return; }
@@ -1925,12 +2088,80 @@ function otsu(v,lo,hi){ var B=64,h=new Float64Array(B),n=v.length; for (var i=0;
   var sum=0; for (var i=0;i<B;i++) sum+=i*h[i]; var wB=0,sB=0,best=0,bt=B/2;
   for (var i=0;i<B;i++){ wB+=h[i]; if(!wB) continue; var wF=n-wB; if(!wF) break; sB+=i*h[i]; var mB=sB/wB,mF=(sum-sB)/wF,bv=wB*wF*(mB-mF)*(mB-mF); if(bv>best){ best=bv; bt=i; } }
   return lo+(bt+0.5)/B*(hi-lo); }
+/* =========================================================
+   v2 개수 엔진 (빽빽한 다발): 방사 대칭 투표
+   경계 화소마다 기울기 방향(앞·뒤)으로 반지름만큼 떨어진 곳에 표를 던지면, 둥근(또는 네모난) 끝면의 중심에 표가 모인다.
+   밝기·녹 색이 제각각인 철근, 속이 빈 강관, 각재 끝면에 같은 방식이 통한다 (색 대신 모양을 본다).
+   기준 부재가 받은 점수의 45% 이상 + (두 무리로 잘 갈리면) 오츠 문턱을 넘는 봉우리만 센다.
+   ========================================================= */
+function frstCount(box,exs){
+  var dw=median(exs.map(function(e){ return Math.sqrt(e.w*e.h); })), k=dw>24?24/dw:1, dk=dw*k, pad=Math.ceil(dw*1.2);
+  var X0=Math.max(0,Math.floor(box.x-pad)), Y0=Math.max(0,Math.floor(box.y-pad)), X1=Math.min(S.W,Math.ceil(box.x+box.w+pad)), Y1=Math.min(S.H,Math.ceil(box.y+box.h+pad));
+  exs.forEach(function(e){ X0=Math.max(0,Math.min(X0,Math.floor(e.x-pad))); Y0=Math.max(0,Math.min(Y0,Math.floor(e.y-pad))); X1=Math.min(S.W,Math.max(X1,Math.ceil(e.x+e.w+pad))); Y1=Math.min(S.H,Math.max(Y1,Math.ceil(e.y+e.h+pad))); });
+  var w=Math.max(8,Math.round((X1-X0)*k)), h=Math.max(8,Math.round((Y1-Y0)*k)), cv0=document.createElement("canvas"); cv0.width=w; cv0.height=h;
+  var g0=cv0.getContext("2d"); g0.imageSmoothingQuality="high"; g0.drawImage(S.photo,X0,Y0,X1-X0,Y1-Y0,0,0,w,h);
+  var d=g0.getImageData(0,0,w,h).data, n=w*h, L=new Float32Array(n), i;
+  for (i=0;i<n;i++) L[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];
+  L=gblur(L,w,h,Math.max(0.8,dk*0.04));
+  var gx=new Float32Array(n), gy=new Float32Array(n), M=new Float32Array(n), x, y;
+  for (y=0;y<h;y++){ var y0=refl(y-1,h)*w, y1=y*w, y2=refl(y+1,h)*w; for (x=0;x<w;x++){ var x0=refl(x-1,w), x2=refl(x+1,w);
+    var a=(L[y0+x2]+2*L[y1+x2]+L[y2+x2])-(L[y0+x0]+2*L[y1+x0]+L[y2+x0]), b=(L[y2+x0]+2*L[y2+x]+L[y2+x2])-(L[y0+x0]+2*L[y0+x]+L[y0+x2]); gx[y1+x]=a; gy[y1+x]=b; M[y1+x]=Math.sqrt(a*a+b*b); } }
+  var smp=[]; for (i=0;i<n;i+=3) smp.push(M[i]); smp.sort(function(p,q){ return p-q; }); var thr=smp[Math.floor(smp.length*0.75)]||1;
+  var V=new Float32Array(n), hi=[]; for (i=0;i<n;i++) if(M[i]>thr) hi.push(M[i]); hi.sort(function(p,q){ return p-q; }); var gmed=hi[hi.length>>1]||1;
+  [0.36,0.43,0.5].forEach(function(rr){ var r=rr*dk; for (var j=0;j<n;j++){ var m=M[j]; if(m<=thr) continue; var ux=gx[j]/m, uy=gy[j]/m, px=j%w, py=(j-px)/w, sw=Math.sqrt(m);
+      for (var sg=-1;sg<=1;sg+=2){ var tx=Math.round(px+sg*ux*r), ty=Math.round(py+sg*uy*r); if(tx>=0&&ty>=0&&tx<w&&ty<h) V[ty*w+tx]+=sw; } } });
+  V=gblur(V,w,h,Math.max(1,dk*0.12));
+  /* 중심 검증: 부재 가운데에는 경계가 없어야 한다 (다발 틈 교차점의 가짜 봉우리 억제) */
+  var ri=Math.max(1,Math.round(dk*0.22)), I=integral(M,w,h), W1=w+1;
+  for (i=0;i<n;i++){ var px2=i%w, py2=(i-px2)/w, ax=Math.max(0,px2-ri), ay=Math.max(0,py2-ri), bx=Math.min(w,px2+ri+1), by=Math.min(h,py2+ri+1);
+    var gin=rsum(I,W1,ax,ay,bx-ax,by-ay)/((bx-ax)*(by-ay)); V[i]/=1+0.3*gin/gmed; }
+  var pk=localMax(V,w,h,Math.max(1,Math.floor(dk*0.55)),0);
+  var out=[]; out.packed=false; if(!pk.length) return out;
+  var refs=exs.map(function(e){ var cx=(e.x+e.w/2-X0)*k, cy=(e.y+e.h/2-Y0)*k, bj=-1, bd=1e18; pk.forEach(function(p,j){ var q=(p[0]-cx)*(p[0]-cx)+(p[1]-cy)*(p[1]-cy); if(q<bd){ bd=q; bj=j; } }); return bd<=Math.pow(dk*0.6,2)?pk[bj][2]:null; }).filter(function(v){ return v!=null; });
+  var ref=refs.length?median(refs):median(pk.map(function(p){ return p[2]; }).sort(function(a,b){ return b-a; }).slice(0,Math.max(3,Math.floor(pk.length/10))));
+  var bx0=(box.x-X0)*k, by0=(box.y-Y0)*k, bx1=(box.x+box.w-X0)*k, by1=(box.y+box.h-Y0)*k;
+  var inb=pk.filter(function(p){ return p[0]>=bx0&&p[0]<=bx1&&p[1]>=by0&&p[1]<=by1; });
+  var lv=inb.filter(function(p){ return p[2]>0.15*ref; }).map(function(p){ return Math.log(p[2]); }), ot=0;
+  if(lv.length>4){ var lo=Math.min.apply(null,lv), hi2=Math.max.apply(null,lv)+1e-6, B=64, hs=new Float64Array(B), tot=lv.length, mu=0, va=0;
+    lv.forEach(function(v){ hs[Math.min(B-1,Math.floor((v-lo)/(hi2-lo)*B))]++; mu+=v; }); mu/=tot; lv.forEach(function(v){ va+=(v-mu)*(v-mu); });
+    var sum=0; for (var b2=0;b2<B;b2++) sum+=(lo+(b2+0.5)/B*(hi2-lo))*hs[b2]; var wB=0,sB=0,best=-1,bt=0;
+    for (var t=1;t<B;t++){ var cB=lo+(t-0.5)/B*(hi2-lo); wB+=hs[t-1]; sB+=cB*hs[t-1]; var wF=tot-wB; if(!wB||!wF) continue; var mB=sB/wB, mF=(sum-sB)/wF, bv=wB*wF*(mB-mF)*(mB-mF); if(bv>best){ best=bv; bt=lo+t/B*(hi2-lo); } }
+    if(best/(tot*tot*(va/tot)+1e-9)>0.55) ot=Math.min(Math.exp(bt),0.7*ref); }
+  var keep=inb.filter(function(p){ return p[2]>=Math.max(0.45*ref,ot); });
+  keep.forEach(function(p){ out.push({ x:X0+p[0]/k, y:Y0+p[1]/k, r:Math.max(5,dw*0.4), ai:false, loc:true }); });
+  if(keep.length>=4){ var nn=keep.map(function(p,a){ var b0=1e18; keep.forEach(function(q,c){ if(a!==c){ var v=(p[0]-q[0])*(p[0]-q[0])+(p[1]-q[1])*(p[1]-q[1]); if(v<b0) b0=v; } }); return Math.sqrt(b0); });
+    out.packed=median(nn)<dk*1.5; }
+  return out; }
+/* v2: 기준 상자 자동 맞춤 — 손으로 대충 감싼 상자를 부재 윤곽(배경과 다른 색 덩어리)에 꼭 맞게 줄이거나 늘린다 */
+function tightBox(r){ var m=0.35, x=r.x-r.w*m, y=r.y-r.h*m, w=r.w*(1+2*m), h=r.h*(1+2*m), N=40;
+  x=Math.max(0,x); y=Math.max(0,y); w=Math.min(S.W-x,w); h=Math.min(S.H-y,h); if(w<6||h<6) return {x:r.x,y:r.y,w:r.w,h:r.h};
+  var c=document.createElement("canvas"); c.width=N; c.height=N; var g=c.getContext("2d"); g.imageSmoothingQuality="high"; g.drawImage(S.photo,x,y,w,h,0,0,N,N);
+  var d=g.getImageData(0,0,N,N).data, lab=[], bd=[], i; for (i=0;i<N*N;i++){ lab.push(toLab(d[i*4],d[i*4+1],d[i*4+2])); var px=i%N, py=(i-px)/N; if(px<2||py<2||px>=N-2||py>=N-2) bd.push(lab[i]); }
+  var mu=[0,1,2].map(function(j){ return median(bd.map(function(q){ return q[j]; })); }), sp=median(bd.map(function(q){ return dist3(q,mu); }))*1.5+6, F=new Uint8Array(N*N);
+  for (i=0;i<N*N;i++) F[i]=dist3(lab[i],mu)>2.5*sp?1:0;
+  var cx=Math.floor(N/2), cy=Math.floor(N/2), s0=-1, bdist=1e9; for (i=0;i<N*N;i++){ if(!F[i]) continue; var dd=Math.abs(i%N-cx)+Math.abs(Math.floor(i/N)-cy); if(dd<bdist){ bdist=dd; s0=i; } }
+  if(s0<0||bdist>N*0.2) return {x:r.x,y:r.y,w:r.w,h:r.h};
+  var st=[s0], seen=new Uint8Array(N*N), x0=N,y0=N,x1=-1,y1=-1, cnt=0; seen[s0]=1;
+  while(st.length){ var q=st.pop(), qx=q%N, qy=(q-qx)/N; cnt++; if(qx<x0)x0=qx; if(qx>x1)x1=qx; if(qy<y0)y0=qy; if(qy>y1)y1=qy;
+    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(o){ var X=qx+o[0],Y=qy+o[1]; if(X<0||Y<0||X>=N||Y>=N) return; var j=Y*N+X; if(F[j]&&!seen[j]){ seen[j]=1; st.push(j); } }); }
+  var nb={ x:x+x0/N*w, y:y+y0/N*h, w:(x1-x0+1)/N*w, h:(y1-y0+1)/N*h };
+  if(x0<=0||y0<=0||x1>=N-1||y1>=N-1||cnt<8) return {x:r.x,y:r.y,w:r.w,h:r.h};          /* 배경과 이어져 경계가 안 잡히면 그대로 */
+  var ra=nb.w*nb.h/(r.w*r.h); if(ra<0.35||ra>1.8) return {x:r.x,y:r.y,w:r.w,h:r.h};
+  return nb; }
 function localCount(box,ref){
   var refs=!ref?[]:Array.isArray(ref)?ref:[ref];
   var pts=countEngine(box,refs.length?refs:null);
+  /* v2: 다발 끝면(철근·강관·각재)은 가로세로가 비슷하다. 기준 상자가 길쭉하면(라바콘·사람·장비 등) 다발로 보지 않는다 */
+  if(refs.length){ var asp=median(refs.map(function(r){ return r.w/r.h; })); if(asp<0.7||asp>1.43) pts.packed=false; }
+  if(refs.length&&pts.packed){ var fr=frstCount(box,refs); fr.packed=true; pts=fr; }   /* v2: 빽빽한 다발로 판단되면 방사 대칭 엔진으로 센다 */
+  else if(!refs.length&&pts.packed&&pts.ref){ var ar=pts.ref, fa=frstCount(box,[ar]); if(fa.length>=3){ fa.packed=true; fa.ref=ar; pts=fa; } }   /* 기준 없이: 자동으로 찾은 낱개 크기로 같은 엔진 */
   if(refs.length&&!pts.packed){ /* 띄엄띄엄 놓인 대상: 기준 모양 대조로 범위 안만 */
-    var g={ examples:refs.map(function(r){ return {x:r.x,y:r.y,w:r.w,h:r.h}; }), thr:0.6 }, k=peaksNCC(g).filter(function(p){ return p.x>=box.x&&p.x<=box.x+box.w&&p.y>=box.y&&p.y<=box.y+box.h; });
-    var q=k.map(function(p){ return { x:p.x, y:p.y, r:Math.max(5,p.r), ai:false, loc:true }; }); q.packed=false; pts=q; }
+    var g={ examples:refs.map(function(r){ return tightBox(r); }), thr:0.65 }, k=peaksNCC(g).filter(function(p){ return p.x>=box.x&&p.x<=box.x+box.w&&p.y>=box.y&&p.y<=box.y+box.h; });
+    var q=k.map(function(p){ return { x:p.x, y:p.y, r:Math.max(5,p.r), s:p.s||p.score||0, ai:false, loc:true }; });
+    if(refs.length>1){ /* v2.1: 기준이 여럿이면 같은 대상이 크기 다른 기준에 겹쳐 잡힐 수 있어, 가까운 점은 하나만 남긴다 */
+      q.sort(function(a,b){ return b.s-a.s||b.r-a.r; }); var kept=[];
+      q.forEach(function(p){ if(!kept.some(function(o){ return Math.hypot(o.x-p.x,o.y-p.y)<0.8*Math.max(o.r,p.r); })) kept.push(p); }); q=kept; }
+    q.packed=false; pts=q; }
   if(refs.length===1&&!Array.isArray(ref)) pts.ref={ x:ref.x, y:ref.y, w:ref.w, h:ref.h, user:true };
   return pts;
 }
@@ -2118,4 +2349,4 @@ loadSample("barrier",true);
 window.__qto={ viewZoom:function(){ return V.z; }, fitView:function(){ V.z=1; applyView(); }, zoomAt:zoomAt, layoutView:layoutView, setRef:setRef, refUI:refUI, setView:setView, view:function(){ return S.view||"photo"; }, rows:rows, inProgress:inProgress, render:render, canvas:function(){ return cv; }, localCount:localCount, undo:undo, redo:redo, setEditing:setEditing, cancelDraw:cancelDraw, deleteSel:deleteSel, UNDO:function(){ return UNDO.length; }, REDO:function(){ return REDO.length; }, S:S, earth:earthCalc, loadImage:loadImage, loadSample:loadSample, regionQ:regionQ, polyQ:polyQ, planeCal:planeCal, setCal:setCal, apply:apply, setFn:setFn, setMode:setMode, setCalMode:setCalMode, setCntMode:setCntMode, refresh:refresh, addExample:addExample, activeGroup:activeGroup, countPts:countPts, addRegion:addRegion };
 })();
 </script>
-<script src="ar-web.js?v=202611130921"></script></body></html>
+<script src="ar-web.js?v=202611131335"></script></body></html>

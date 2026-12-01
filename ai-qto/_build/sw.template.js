@@ -2,8 +2,7 @@
 const V = "ai-qto-__BUILD__";
 const CORE = ["./", "index.html", "ipad.js", "ipad.css", "ar-web.js", "manifest.webmanifest",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "brand/poscoenc-logo.png",
-  "samples/site-barrier.jpg", "samples/site-cone.jpg", "samples/site-earth.jpg",
-  "samples/thumb-site-barrier.jpg", "samples/thumb-site-cone.jpg", "samples/thumb-site-earth.jpg"];
+  __SAMPLES__];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

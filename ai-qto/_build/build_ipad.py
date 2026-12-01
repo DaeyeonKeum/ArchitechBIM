@@ -41,6 +41,10 @@ if os.path.exists(ar):
 open(os.path.join(out, 'index.html'), 'w', encoding='utf-8').write(head + page + tail + '</body></html>')
 
 sw = open(os.path.join(here, 'sw.template.js'), encoding='utf-8').read().replace('__BUILD__', build)
+# 오프라인 저장 목록은 실제 samples 폴더에서 만든다 (없는 파일이 있으면 설치가 통째로 실패하므로)
+_sd = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), 'samples')
+_sm = sorted(f for f in os.listdir(_sd) if f.lower().endswith(('.jpg', '.png'))) if os.path.isdir(_sd) else []
+sw = sw.replace('__SAMPLES__', ', '.join('"samples/%s"' % f for f in _sm))
 open(os.path.join(out, 'sw.js'), 'w', encoding='utf-8').write(sw)
 
 for d in ('brand', 'samples'):
